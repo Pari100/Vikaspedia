@@ -97,14 +97,11 @@ export default function Controls({
   // Mandatory Indian languages: Hindi, Gujarati, Marathi, Tamil, Telugu
   const mandatoryLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
   
-  // Filter voices to prioritize mandatory Indian languages
-  const filteredVoices = voices.sort((a, b) => {
-    const aIsMandatory = mandatoryLangs.some(lang => a.lang.includes(lang));
-    const bIsMandatory = mandatoryLangs.some(lang => b.lang.includes(lang));
-    if (aIsMandatory && !bIsMandatory) return -1;
-    if (!aIsMandatory && bIsMandatory) return 1;
-    return a.name.localeCompare(b.name);
-  });
+  // Filter voices to ONLY show mandatory Indian languages or English fallback if none available
+  const displayVoices = voices.filter(v => mandatoryLangs.some(lang => v.lang.includes(lang)));
+  
+  // If no native voices for these languages exist, we show a message or use whatever is available as fallback
+  const finalVoices = displayVoices.length > 0 ? displayVoices : voices.filter(v => v.lang.includes('en'));
 
   const showResume = isPlaying && isPaused;
   const showPause = isPlaying && !isPaused;
@@ -216,16 +213,16 @@ export default function Controls({
           
           {/* Voice Selector */}
           <FormControl fullWidth variant="outlined" sx={{ flex: 2 }}>
-            <InputLabel id="voice-select-label">Select Language Voice</InputLabel>
+            <InputLabel id="voice-select-label">Select Language Voice (Mandatory 5)</InputLabel>
             <Select
               labelId="voice-select-label"
               value={selectedVoice?.name || ''}
               onChange={handleVoiceChange}
-              label="Select Language Voice"
+              label="Select Language Voice (Mandatory 5)"
               startAdornment={<RecordVoiceOverRounded sx={{ mr: 1, color: 'text.secondary' }} />}
               sx={{ borderRadius: '12px' }}
             >
-              {filteredVoices.map((voice) => {
+              {finalVoices.map((voice) => {
                 const isMandatory = mandatoryLangs.some(lang => voice.lang.includes(lang));
                 return (
                   <MenuItem key={voice.name} value={voice.name}>
@@ -238,6 +235,11 @@ export default function Controls({
                   </MenuItem>
                 );
               })}
+              {finalVoices.length === 0 && (
+                <MenuItem disabled value="">
+                  No Indian voices available in this browser
+                </MenuItem>
+              )}
             </Select>
           </FormControl>
 

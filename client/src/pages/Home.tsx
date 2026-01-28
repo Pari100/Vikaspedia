@@ -5,7 +5,6 @@ import {
   Grid, 
   Typography, 
   Fade,
-  useTheme,
   Alert,
   Snackbar,
   TextField,
@@ -19,11 +18,9 @@ import TextDisplay from '@/components/TextDisplay';
 
 const DEFAULT_TEXT = `The objective of this task is to design and implement a frontend-only solution that synchronizes Text-to-Speech (TTS) audio playback with real-time text highlighting in the user interface. This application allows users to read along as the text is spoken, enhancing accessibility and comprehension. 
 
-You can now paste your own text, upload a .txt file, and choose from various Indian language voices like Hindi, Gujarati, Marathi, Tamil, and Telugu.`;
+Choose from our supported Indian languages: Hindi, Gujarati, Marathi, Tamil, and Telugu. The text will automatically translate and read aloud in your chosen language.`;
 
 export default function Home() {
-  const theme = useTheme();
-  
   // State
   const [text, setText] = useState(DEFAULT_TEXT);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
@@ -73,23 +70,19 @@ export default function Home() {
   const translateText = async (targetLang: string) => {
     if (!text.trim()) return;
     
-    // Map speech lang codes to Google Translate lang codes
     const langMap: Record<string, string> = {
       'hi-IN': 'hi',
       'gu-IN': 'gu',
       'mr-IN': 'mr',
       'ta-IN': 'ta',
-      'te-IN': 'te',
-      'en-IN': 'en',
-      'en-US': 'en',
-      'en-GB': 'en'
+      'te-IN': 'te'
     };
 
-    const target = langMap[targetLang] || targetLang.split('-')[0];
+    const target = langMap[targetLang];
+    if (!target) return; // Don't translate if not one of the mandatory ones
     
     setIsTranslating(true);
     try {
-      // Free Google Translate API endpoint
       const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`;
       const response = await fetch(url);
       const data = await response.json();
@@ -98,7 +91,7 @@ export default function Home() {
       setText(translatedText);
     } catch (err) {
       console.error("Translation error", err);
-      setError("Failed to translate text. Keeping original version.");
+      setError("Fallback: Voice selected but translation failed. Playing current text.");
     } finally {
       setIsTranslating(false);
     }
@@ -113,7 +106,7 @@ export default function Home() {
 
   const handlePlay = () => {
     if (!selectedVoice) {
-      setError("Please select a voice first.");
+      setError("Voice unavailable. Please try another browser or device.");
       return;
     }
 
@@ -145,7 +138,8 @@ export default function Home() {
       console.error("Speech synthesis error", event);
       setIsPlaying(false);
       setIsPaused(false);
-      setError("An error occurred during playback. Please try a different voice.");
+      // Graceful fallback message
+      setError("Voice playback error. This can happen on some mobile browsers. Try another voice.");
     };
 
     utterance.onpause = () => setIsPaused(true);
@@ -191,70 +185,91 @@ export default function Home() {
     <Box sx={{ minHeight: '100vh', backgroundColor: 'background.default' }}>
       <Header />
       
-      <Container maxWidth="lg" sx={{ py: 6 }}>
+      <Container maxWidth="xl" sx={{ py: { xs: 3, md: 6 } }}>
         <Fade in timeout={800}>
-          <Grid container spacing={4}>
-            <Grid item xs={12}>
-              <Box mb={4} textAlign="center">
-                <Typography variant="h3" component="h1" gutterBottom sx={{ 
-                  fontWeight: 800,
-                  background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', 
-                  backgroundClip: 'text', 
-                  WebkitTextFillColor: 'transparent',
-                  letterSpacing: '-0.02em'
+          <Box>
+            <Box mb={6} textAlign="center">
+              <Typography variant="h2" component="h1" gutterBottom sx={{ 
+                fontWeight: 900,
+                background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', 
+                backgroundClip: 'text', 
+                WebkitTextFillColor: 'transparent',
+                letterSpacing: '-0.04em',
+                fontSize: { xs: '2.5rem', md: '4rem' }
+              }}>
+                SyncSpeak
+              </Typography>
+              <Typography variant="h6" color="text.secondary" sx={{ mx: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, fontWeight: 400 }}>
+                Multilingual Text-to-Speech for Rural Knowledge Dissemination
+                {isTranslating && <CircularProgress size={24} thickness={5} />}
+              </Typography>
+            </Box>
+
+            <Grid container spacing={4} alignItems="stretch">
+              {/* Input Section - Wider and more prominent */}
+              <Grid item xs={12}>
+                <Paper elevation={0} sx={{ 
+                  p: 4, 
+                  borderRadius: 4, 
+                  border: '1px solid', 
+                  borderColor: 'divider',
+                  bgcolor: 'background.paper',
+                  position: 'relative',
+                  transition: 'box-shadow 0.3s ease',
+                  '&:focus-within': {
+                    boxShadow: '0 0 0 2px rgba(124, 58, 237, 0.2)',
+                    borderColor: 'primary.main'
+                  }
                 }}>
-                  SyncSpeak
-                </Typography>
-                <Typography variant="subtitle1" color="text.secondary" sx={{ mx: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                  Synchronized Text-to-Speech for Indian Languages.
-                  {isTranslating && <CircularProgress size={20} />}
-                </Typography>
-              </Box>
-            </Grid>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+                    <Typography variant="h5" fontWeight={800} color="primary">
+                      Source Content
+                    </Typography>
+                    {isTranslating && (
+                      <Typography variant="caption" color="primary" sx={{ fontStyle: 'italic' }}>
+                        Translating...
+                      </Typography>
+                    )}
+                  </Stack>
+                  <TextField
+                    fullWidth
+                    multiline
+                    rows={8}
+                    placeholder="Type or paste your text here to begin..."
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    variant="standard"
+                    disabled={isTranslating}
+                    InputProps={{
+                      disableUnderline: true,
+                      sx: { 
+                        fontSize: { xs: '1.1rem', md: '1.4rem' },
+                        lineHeight: 1.6,
+                        fontFamily: 'inherit',
+                        fontWeight: 400
+                      }
+                    }}
+                  />
+                  {isTranslating && (
+                    <Box sx={{ 
+                      position: 'absolute', 
+                      inset: 0, 
+                      bgcolor: 'rgba(255,255,255,0.6)', 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      borderRadius: 4,
+                      zIndex: 10,
+                      backdropFilter: 'blur(2px)'
+                    }}>
+                      <CircularProgress size={60} thickness={4} />
+                    </Box>
+                  )}
+                </Paper>
+              </Grid>
 
-            <Grid item xs={12} md={5}>
-              <Paper elevation={0} sx={{ p: 3, borderRadius: 3, border: '1px solid', borderColor: 'divider', position: 'relative' }}>
-                <Typography variant="h6" gutterBottom fontWeight={700}>
-                  Input Text
-                </Typography>
-                <TextField
-                  fullWidth
-                  multiline
-                  rows={12}
-                  placeholder="Paste your text here or upload a file..."
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  variant="outlined"
-                  disabled={isTranslating}
-                  sx={{ 
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: '12px',
-                      backgroundColor: 'rgba(0,0,0,0.01)'
-                    }
-                  }}
-                />
-                {isTranslating && (
-                  <Box sx={{ 
-                    position: 'absolute', 
-                    top: 0, 
-                    left: 0, 
-                    right: 0, 
-                    bottom: 0, 
-                    bgcolor: 'rgba(255,255,255,0.5)', 
-                    display: 'flex', 
-                    alignItems: 'center', 
-                    justifyContent: 'center',
-                    borderRadius: 3,
-                    zIndex: 1
-                  }}>
-                    <CircularProgress />
-                  </Box>
-                )}
-              </Paper>
-            </Grid>
-
-            <Grid item xs={12} md={7}>
-              <Stack spacing={3}>
+              {/* Controls and Highlighting Side by Side on Desktop */}
+              <Grid item xs={12} lg={6}>
                 <Controls 
                   isPlaying={isPlaying}
                   isPaused={isPaused}
@@ -270,14 +285,16 @@ export default function Home() {
                   text={text}
                   onTextChange={setText}
                 />
+              </Grid>
 
+              <Grid item xs={12} lg={6}>
                 <TextDisplay 
                   text={text} 
                   activeCharIndex={charIndex} 
                 />
-              </Stack>
+              </Grid>
             </Grid>
-          </Grid>
+          </Box>
         </Fade>
       </Container>
 
@@ -287,7 +304,12 @@ export default function Home() {
         onClose={() => setError(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert onClose={() => setError(null)} severity="error" sx={{ width: '100%', borderRadius: '12px' }}>
+        <Alert 
+          onClose={() => setError(null)} 
+          severity="warning" 
+          variant="filled"
+          sx={{ width: '100%', borderRadius: '12px', fontWeight: 600 }}
+        >
           {error}
         </Alert>
       </Snackbar>

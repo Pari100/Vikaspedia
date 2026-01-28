@@ -1,4 +1,4 @@
-import { Box, Paper, Typography } from '@mui/material';
+import { Box, Paper, Typography, Zoom } from '@mui/material';
 import { useMemo } from 'react';
 
 interface TextDisplayProps {
@@ -7,21 +7,10 @@ interface TextDisplayProps {
 }
 
 export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps) {
-  // We need to split text into words and render them as spans to allow highlighting.
-  // This is a simple implementation. A robust one would need to handle punctuation better.
   const words = useMemo(() => {
-    // Regex to split by whitespace but keep the whitespace attached or separate
-    // Actually, simple split by space is easiest, but we lose accurate char index mapping if multiple spaces.
-    // Better approach: regex to find all words and their indices.
-    
-    // For simplicity in this demo, we will render the whole text and overlay highlights or 
-    // iterate through words and reconstruct.
-    
-    // Let's use a simpler approach: Split by spaces and reconstruct the index.
     const result: { word: string; start: number; end: number }[] = [];
     let currentIndex = 0;
     
-    // Split by spaces, tabs, newlines using regex capturing delimiters
     const parts = text.split(/(\s+)/);
     
     parts.forEach((part) => {
@@ -43,48 +32,61 @@ export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps)
       elevation={0}
       sx={{ 
         p: 4, 
-        borderRadius: 3, 
-        minHeight: 300,
-        maxHeight: '60vh',
+        borderRadius: 4, 
+        minHeight: 200,
+        height: '100%',
+        maxHeight: { lg: '400px' },
         overflowY: 'auto',
-        backgroundColor: '#fff',
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
         border: '1px solid',
         borderColor: 'divider',
         lineHeight: 1.8,
-        fontSize: '1.1rem',
-        fontFamily: '"DM Sans", sans-serif',
-        color: 'text.secondary'
+        position: 'relative'
       }}
     >
-      {words.map((item, index) => {
-        // Determine if this word is currently being spoken
-        // The activeCharIndex is the index of the character being spoken provided by speech synth
-        const isActive = activeCharIndex >= item.start && activeCharIndex < item.end;
-        
-        return (
-          <Typography
-            component="span"
-            key={index}
-            variant="body1"
-            sx={{
-              display: 'inline',
-              fontSize: '1.25rem',
-              lineHeight: 2,
-              fontFamily: 'inherit',
-              transition: 'all 0.2s',
-              color: isActive ? 'primary.main' : 'inherit',
-              backgroundColor: isActive ? 'rgba(124, 58, 237, 0.1)' : 'transparent',
-              fontWeight: isActive ? 600 : 400,
-              borderRadius: '4px',
-              px: isActive ? 0.5 : 0,
-              boxShadow: isActive ? '0 0 0 2px rgba(124, 58, 237, 0.1)' : 'none',
-              transform: isActive ? 'scale(1.02)' : 'none',
-            }}
-          >
-            {item.word}
+      <Typography variant="h6" color="text.tertiary" sx={{ mb: 2, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>
+        Live Highlighting
+      </Typography>
+      
+      <Box>
+        {words.map((item, index) => {
+          const isActive = activeCharIndex >= item.start && activeCharIndex < item.end;
+          
+          return (
+            <Typography
+              component="span"
+              key={index}
+              sx={{
+                display: 'inline',
+                fontSize: { xs: '1.25rem', md: '1.5rem' },
+                lineHeight: 1.6,
+                fontFamily: 'inherit',
+                transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
+                color: isActive ? 'primary.main' : 'text.primary',
+                backgroundColor: isActive ? 'rgba(124, 58, 237, 0.15)' : 'transparent',
+                fontWeight: isActive ? 800 : 400,
+                borderRadius: '6px',
+                px: isActive ? 0.8 : 0,
+                py: isActive ? 0.2 : 0,
+                textDecoration: isActive ? 'underline' : 'none',
+                textDecorationThickness: '3px',
+                textUnderlineOffset: '4px',
+                boxShadow: isActive ? '0 4px 12px rgba(124, 58, 237, 0.1)' : 'none',
+                position: 'relative',
+                zIndex: isActive ? 1 : 0
+              }}
+            >
+              {item.word}
+            </Typography>
+          );
+        })}
+        {words.length === 0 && (
+          <Typography color="text.tertiary" sx={{ fontStyle: 'italic' }}>
+            Reading progress will appear here...
           </Typography>
-        );
-      })}
+        )}
+      </Box>
     </Paper>
   );
 }
