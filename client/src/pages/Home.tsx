@@ -7,16 +7,17 @@ import {
   Fade,
   useTheme,
   Alert,
-  Snackbar
+  Snackbar,
+  TextField,
+  Paper
 } from '@mui/material';
 import Header from '@/components/Header';
 import Controls from '@/components/Controls';
 import TextDisplay from '@/components/TextDisplay';
-import { useSettings } from '@/hooks/use-settings';
 
 const DEFAULT_TEXT = `The objective of this task is to design and implement a frontend-only solution that synchronizes Text-to-Speech (TTS) audio playback with real-time text highlighting in the user interface. This application allows users to read along as the text is spoken, enhancing accessibility and comprehension. 
 
-Key features include playback controls (Play, Pause, Resume, Stop), adjustable reading speed, and the ability to select different voices. The synchronization logic relies on the browser's native SpeechSynthesis API, utilizing the 'boundary' event to track the current character position and highlight the corresponding word in real-time.`;
+You can now paste your own text, upload a .txt file, and choose from various Indian language voices like Hindi, Gujarati, Marathi, Tamil, and Telugu.`;
 
 export default function Home() {
   const theme = useTheme();
@@ -41,9 +42,11 @@ export default function Home() {
       if (availableVoices.length > 0) {
         setVoices(availableVoices);
         
-        // Try to find a good default voice (English or Indian accent preferred based on requirements)
-        const preferred = availableVoices.find(v => v.lang.includes('IN') && v.lang.includes('en')) 
-                       || availableVoices.find(v => v.name.includes('Google') && v.lang.includes('en'))
+        // Priority for Indian languages
+        const indianLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
+        const preferred = availableVoices.find(v => indianLangs.some(lang => v.lang.includes(lang)))
+                       || availableVoices.find(v => v.lang.includes('IN')) 
+                       || availableVoices.find(v => v.lang.includes('en'))
                        || availableVoices[0];
                        
         setSelectedVoice(preferred);
@@ -52,7 +55,6 @@ export default function Home() {
 
     loadVoices();
     
-    // Some browsers load voices asynchronously
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
@@ -71,13 +73,18 @@ export default function Home() {
       return;
     }
 
-    // Cancel any current speaking
+    if (!text.trim()) {
+      setError("Please enter some text to read.");
+      return;
+    }
+
     window.speechSynthesis.cancel();
     setCharIndex(-1);
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = selectedVoice;
     utterance.rate = rate;
+    utterance.lang = selectedVoice.lang; // Explicitly set language
     
     utterance.onstart = () => {
       setIsPlaying(true);
@@ -94,16 +101,11 @@ export default function Home() {
       console.error("Speech synthesis error", event);
       setIsPlaying(false);
       setIsPaused(false);
-      setError("An error occurred during playback.");
+      setError("An error occurred during playback. Please try a different voice.");
     };
 
-    utterance.onpause = () => {
-      setIsPaused(true);
-    };
-
-    utterance.onresume = () => {
-      setIsPaused(false);
-    };
+    utterance.onpause = () => setIsPaused(true);
+    utterance.onresume = () => setIsPaused(false);
 
     utterance.onboundary = (event) => {
       if (event.name === 'word') {
@@ -136,11 +138,9 @@ export default function Home() {
 
   const handleRateChange = (newRate: number) => {
     setRate(newRate);
-    // Note: Changing rate dynamically while speaking requires restarting the utterance in Web Speech API
-    // For a smoother UX, we only update the state here. If playing, user has to restart or we could auto-restart.
-    if (isPlaying && !isPaused) {
-        // Optional: auto-restart logic could go here, but it can be jarring.
-        // Let's just let the user know via UI or just update state for next play.
+    if (isPlaying) {
+      // Re-trigger play with new rate if currently playing
+      handlePlay();
     }
   };
 
@@ -151,38 +151,69 @@ export default function Home() {
       <Container maxWidth="lg" sx={{ py: 6 }}>
         <Fade in timeout={800}>
           <Grid container spacing={4}>
-            <Grid item xs={12} md={12}>
+            <Grid item xs={12}>
               <Box mb={4} textAlign="center">
-                <Typography variant="h3" component="h1" gutterBottom sx={{ background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', backgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-                  Text to Speech
+                <Typography variant="h3" component="h1" gutterBottom sx={{ 
+                  fontWeight: 800,
+                  background: 'linear-gradient(135deg, #1e293b 0%, #334155 100%)', 
+                  backgroundClip: 'text', 
+                  WebkitTextFillColor: 'transparent',
+                  letterSpacing: '-0.02em'
+                }}>
+                  SyncSpeak
                 </Typography>
                 <Typography variant="subtitle1" color="text.secondary" sx={{ maxWidth: 600, mx: 'auto' }}>
-                  Experience seamless reading with synchronized highlighting. Choose your preferred voice and speed.
+                  Synchronized Text-to-Speech for Indian Languages. Paste text, upload files, and experience real-time highlighting.
                 </Typography>
               </Box>
             </Grid>
 
-            <Grid item xs={12}>
-              <Controls 
-                isPlaying={isPlaying}
-                isPaused={isPaused}
-                onPlay={handlePlay}
-                onPause={handlePause}
-                onResume={handleResume}
-                onStop={handleStop}
-                voices={voices}
-                selectedVoice={selectedVoice}
-                onVoiceChange={setSelectedVoice}
-                rate={rate}
-                onRateChange={handleRateChange}
-              />
+            <Grid item xs={12} md={5}>
+              <Paper elevation={0} sx={{ p: 3, borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
+                <Typography variant="h6" gutterBottom fontWeight={700}>
+                  Input Text
+                </Typography>
+                <TextField
+                  fullWidth
+                  multiline
+                  rows={12}
+                  placeholder="Paste your text here or upload a file..."
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  variant="outlined"
+                  sx={{ 
+                    '& .MuiOutlinedInput-root': {
+                      borderRadius: '12px',
+                      backgroundColor: 'rgba(0,0,0,0.01)'
+                    }
+                  }}
+                />
+              </Paper>
             </Grid>
 
-            <Grid item xs={12}>
-              <TextDisplay 
-                text={text} 
-                activeCharIndex={charIndex} 
-              />
+            <Grid item xs={12} md={7}>
+              <Stack spacing={3}>
+                <Controls 
+                  isPlaying={isPlaying}
+                  isPaused={isPaused}
+                  onPlay={handlePlay}
+                  onPause={handlePause}
+                  onResume={handleResume}
+                  onStop={handleStop}
+                  voices={voices}
+                  selectedVoice={selectedVoice}
+                  onVoiceChange={setSelectedVoice}
+                  rate={rate}
+                  onRateChange={handleRateChange}
+                  text={text}
+                  onTextChange={setText}
+                />
+
+                <TextDisplay 
+                  text={text} 
+                  activeCharIndex={charIndex} 
+                />
+              </Stack>
             </Grid>
           </Grid>
         </Fade>
@@ -194,7 +225,7 @@ export default function Home() {
         onClose={() => setError(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       >
-        <Alert onClose={() => setError(null)} severity="error" sx={{ width: '100%' }}>
+        <Alert onClose={() => setError(null)} severity="error" sx={{ width: '100%', borderRadius: '12px' }}>
           {error}
         </Alert>
       </Snackbar>

@@ -8,17 +8,23 @@ import {
   Slider, 
   Typography, 
   Stack,
-  Tooltip,
   Paper,
-  SelectChangeEvent
+  SelectChangeEvent,
+  IconButton,
+  Tooltip
 } from '@mui/material';
 import { 
   PlayArrowRounded, 
   PauseRounded, 
   StopRounded, 
   SpeedRounded,
-  RecordVoiceOverRounded
+  RecordVoiceOverRounded,
+  ContentPasteRounded,
+  ContentCopyRounded,
+  FileUploadRounded,
+  DeleteOutlineRounded
 } from '@mui/icons-material';
+import { useRef } from 'react';
 
 interface ControlsProps {
   isPlaying: boolean;
@@ -32,6 +38,8 @@ interface ControlsProps {
   onVoiceChange: (voice: SpeechSynthesisVoice | null) => void;
   rate: number;
   onRateChange: (rate: number) => void;
+  text: string;
+  onTextChange: (text: string) => void;
 }
 
 export default function Controls({
@@ -45,14 +53,56 @@ export default function Controls({
   selectedVoice,
   onVoiceChange,
   rate,
-  onRateChange
+  onRateChange,
+  text,
+  onTextChange
 }: ControlsProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const handleVoiceChange = (event: SelectChangeEvent) => {
     const voiceName = event.target.value;
     const voice = voices.find(v => v.name === voiceName) || null;
     onVoiceChange(voice);
   };
+
+  const handlePaste = async () => {
+    try {
+      const clipboardText = await navigator.clipboard.readText();
+      onTextChange(clipboardText);
+    } catch (err) {
+      console.error('Failed to read clipboard', err);
+    }
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(text);
+  };
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target?.result as string;
+        onTextChange(content);
+      };
+      reader.readAsText(file);
+    }
+  };
+
+  const handleClear = () => {
+    onTextChange('');
+  };
+
+  // Filter for Indian languages or common high-quality voices
+  const indianLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN', 'en-IN'];
+  const filteredVoices = voices.sort((a, b) => {
+    const aIsIndian = indianLangs.some(lang => a.lang.includes(lang));
+    const bIsIndian = indianLangs.some(lang => b.lang.includes(lang));
+    if (aIsIndian && !bIsIndian) return -1;
+    if (!aIsIndian && bIsIndian) return 1;
+    return a.name.localeCompare(b.name);
+  });
 
   const showResume = isPlaying && isPaused;
   const showPause = isPlaying && !isPaused;
@@ -72,59 +122,91 @@ export default function Controls({
       }}
     >
       <Stack spacing={4}>
-        {/* Playback Controls */}
-        <Box display="flex" gap={2} flexWrap="wrap">
-          {showPlay && (
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              startIcon={<PlayArrowRounded />}
-              onClick={onPlay}
-              disabled={voices.length === 0}
-              sx={{ px: 4, py: 1.5, borderRadius: '12px' }}
-            >
-              Start Reading
-            </Button>
-          )}
+        {/* Playback & Utility Controls */}
+        <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
+          <Box display="flex" gap={2} flexWrap="wrap">
+            {showPlay && (
+              <Button
+                variant="contained"
+                color="primary"
+                size="large"
+                startIcon={<PlayArrowRounded />}
+                onClick={onPlay}
+                disabled={voices.length === 0 || !text.trim()}
+                sx={{ px: 4, py: 1.5, borderRadius: '12px' }}
+              >
+                Start Reading
+              </Button>
+            )}
 
-          {showResume && (
-            <Button
-              variant="contained"
-              color="primary"
-              size="large"
-              startIcon={<PlayArrowRounded />}
-              onClick={onResume}
-              sx={{ px: 4, py: 1.5, borderRadius: '12px' }}
-            >
-              Resume
-            </Button>
-          )}
+            {showResume && (
+              <Button
+                variant="contained"
+                color="primary"
+                size="large"
+                startIcon={<PlayArrowRounded />}
+                onClick={onResume}
+                sx={{ px: 4, py: 1.5, borderRadius: '12px' }}
+              >
+                Resume
+              </Button>
+            )}
 
-          {showPause && (
-            <Button
-              variant="outlined"
-              color="primary"
-              size="large"
-              startIcon={<PauseRounded />}
-              onClick={onPause}
-              sx={{ px: 4, py: 1.5, borderRadius: '12px', borderWidth: 2 }}
-            >
-              Pause
-            </Button>
-          )}
+            {showPause && (
+              <Button
+                variant="outlined"
+                color="primary"
+                size="large"
+                startIcon={<PauseRounded />}
+                onClick={onPause}
+                sx={{ px: 4, py: 1.5, borderRadius: '12px', borderWidth: 2 }}
+              >
+                Pause
+              </Button>
+            )}
 
-          <Button
-            variant="text"
-            color="error"
-            size="large"
-            startIcon={<StopRounded />}
-            onClick={onStop}
-            disabled={!isPlaying}
-            sx={{ px: 3, py: 1.5, borderRadius: '12px' }}
-          >
-            Stop
-          </Button>
+            <Button
+              variant="text"
+              color="error"
+              size="large"
+              startIcon={<StopRounded />}
+              onClick={onStop}
+              disabled={!isPlaying}
+              sx={{ px: 3, py: 1.5, borderRadius: '12px' }}
+            >
+              Stop
+            </Button>
+          </Box>
+
+          <Box display="flex" gap={1}>
+            <Tooltip title="Paste from Clipboard">
+              <IconButton onClick={handlePaste} color="primary" sx={{ bgcolor: 'rgba(124, 58, 237, 0.05)' }}>
+                <ContentPasteRounded />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Copy to Clipboard">
+              <IconButton onClick={handleCopy} color="primary" sx={{ bgcolor: 'rgba(124, 58, 237, 0.05)' }} disabled={!text}>
+                <ContentCopyRounded />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Upload Text File">
+              <IconButton onClick={() => fileInputRef.current?.click()} color="primary" sx={{ bgcolor: 'rgba(124, 58, 237, 0.05)' }}>
+                <FileUploadRounded />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Clear Text">
+              <IconButton onClick={handleClear} color="error" sx={{ bgcolor: 'rgba(239, 68, 68, 0.05)' }} disabled={!text}>
+                <DeleteOutlineRounded />
+              </IconButton>
+            </Tooltip>
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              accept=".txt"
+              onChange={handleFileUpload}
+            />
+          </Box>
         </Box>
 
         {/* Settings Row */}
@@ -132,20 +214,28 @@ export default function Controls({
           
           {/* Voice Selector */}
           <FormControl fullWidth variant="outlined" sx={{ flex: 2 }}>
-            <InputLabel id="voice-select-label">Voice</InputLabel>
+            <InputLabel id="voice-select-label">Voice (Indian Languages Preferred)</InputLabel>
             <Select
               labelId="voice-select-label"
               value={selectedVoice?.name || ''}
               onChange={handleVoiceChange}
-              label="Voice"
+              label="Voice (Indian Languages Preferred)"
               startAdornment={<RecordVoiceOverRounded sx={{ mr: 1, color: 'text.secondary' }} />}
               sx={{ borderRadius: '12px' }}
             >
-              {voices.map((voice) => (
-                <MenuItem key={voice.name} value={voice.name}>
-                  {voice.name} ({voice.lang})
-                </MenuItem>
-              ))}
+              {filteredVoices.map((voice) => {
+                const isIndian = indianLangs.some(lang => voice.lang.includes(lang));
+                return (
+                  <MenuItem key={voice.name} value={voice.name}>
+                    <Box display="flex" justifyContent="space-between" width="100%">
+                      <Typography>{voice.name}</Typography>
+                      <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
+                        {voice.lang} {isIndian ? '🇮🇳' : ''}
+                      </Typography>
+                    </Box>
+                  </MenuItem>
+                );
+              })}
             </Select>
           </FormControl>
 
