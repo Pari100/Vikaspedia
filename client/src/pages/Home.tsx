@@ -42,14 +42,15 @@ export default function Home() {
       if (availableVoices.length > 0) {
         setVoices(availableVoices);
         
-        // Mandatory Indian languages Priority
-        const mandatoryLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
-        const preferred = availableVoices.find(v => mandatoryLangs.some(lang => v.lang.includes(lang)))
-                       || availableVoices.find(v => v.lang.includes('IN')) 
-                       || availableVoices.find(v => v.lang.includes('en'))
-                       || availableVoices[0];
+        // Match browser language or default to English/Indian
+        const browserLang = navigator.language;
+        const matchedVoice = availableVoices.find(v => v.lang.includes(browserLang))
+                         || availableVoices.find(v => v.lang.includes('hi-IN'))
+                         || availableVoices.find(v => v.lang.includes('en-IN'))
+                         || availableVoices.find(v => v.lang.includes('en'))
+                         || availableVoices[0];
                        
-        setSelectedVoice(preferred);
+        setSelectedVoice(matchedVoice);
       }
     };
 
@@ -71,15 +72,17 @@ export default function Home() {
     if (!text.trim()) return;
     
     const langMap: Record<string, string> = {
-      'hi-IN': 'hi',
-      'gu-IN': 'gu',
-      'mr-IN': 'mr',
-      'ta-IN': 'ta',
-      'te-IN': 'te'
+      'hi': 'hi',
+      'gu': 'gu',
+      'mr': 'mr',
+      'ta': 'ta',
+      'te': 'te',
+      'en': 'en'
     };
 
-    const target = langMap[targetLang];
-    if (!target) return; // Don't translate if not one of the mandatory ones
+    const targetCode = targetLang.split('-')[0];
+    const target = langMap[targetCode];
+    if (!target) return;
     
     setIsTranslating(true);
     try {
@@ -91,7 +94,7 @@ export default function Home() {
       setText(translatedText);
     } catch (err) {
       console.error("Translation error", err);
-      setError("Fallback: Voice selected but translation failed. Playing current text.");
+      setError("Translation service unavailable. Playing current text.");
     } finally {
       setIsTranslating(false);
     }
@@ -106,7 +109,7 @@ export default function Home() {
 
   const handlePlay = () => {
     if (!selectedVoice) {
-      setError("Voice unavailable. Please try another browser or device.");
+      setError("Voice synthesis not ready. Please wait or try another browser.");
       return;
     }
 
@@ -115,6 +118,7 @@ export default function Home() {
       return;
     }
 
+    // CRITICAL: Clear any existing speech before starting new
     window.speechSynthesis.cancel();
     setCharIndex(-1);
 
@@ -138,21 +142,25 @@ export default function Home() {
       console.error("Speech synthesis error", event);
       setIsPlaying(false);
       setIsPaused(false);
-      // Graceful fallback message
-      setError("Voice playback error. This can happen on some mobile browsers. Try another voice.");
+      setError("Playback error. Some browsers require user interaction first.");
     };
 
     utterance.onpause = () => setIsPaused(true);
     utterance.onresume = () => setIsPaused(false);
 
     utterance.onboundary = (event) => {
+      // Highlighting logic relies on accurately tracking character index
       if (event.name === 'word') {
         setCharIndex(event.charIndex);
       }
     };
 
     utteranceRef.current = utterance;
-    window.speechSynthesis.speak(utterance);
+    
+    // Slight delay to ensure cancel finished on some browsers
+    setTimeout(() => {
+      window.speechSynthesis.speak(utterance);
+    }, 50);
   };
 
   const handlePause = () => {
@@ -200,13 +208,12 @@ export default function Home() {
                 SyncSpeak
               </Typography>
               <Typography variant="h6" color="text.secondary" sx={{ mx: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, fontWeight: 400 }}>
-                Multilingual Text-to-Speech for Rural Knowledge Dissemination
+                Multilingual Text-to-Speech with Real-time Highlighting
                 {isTranslating && <CircularProgress size={24} thickness={5} />}
               </Typography>
             </Box>
 
-            <Grid container spacing={4} alignItems="stretch">
-              {/* Input Section - Wider and more prominent */}
+            <Grid container spacing={4}>
               <Grid item xs={12}>
                 <Paper elevation={0} sx={{ 
                   p: 4, 
@@ -214,28 +221,18 @@ export default function Home() {
                   border: '1px solid', 
                   borderColor: 'divider',
                   bgcolor: 'background.paper',
-                  position: 'relative',
-                  transition: 'box-shadow 0.3s ease',
-                  '&:focus-within': {
-                    boxShadow: '0 0 0 2px rgba(124, 58, 237, 0.2)',
-                    borderColor: 'primary.main'
-                  }
+                  position: 'relative'
                 }}>
                   <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
                     <Typography variant="h5" fontWeight={800} color="primary">
                       Source Content
                     </Typography>
-                    {isTranslating && (
-                      <Typography variant="caption" color="primary" sx={{ fontStyle: 'italic' }}>
-                        Translating...
-                      </Typography>
-                    )}
                   </Stack>
                   <TextField
                     fullWidth
                     multiline
                     rows={8}
-                    placeholder="Type or paste your text here to begin..."
+                    placeholder="Enter text..."
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     variant="standard"
@@ -244,9 +241,7 @@ export default function Home() {
                       disableUnderline: true,
                       sx: { 
                         fontSize: { xs: '1.1rem', md: '1.4rem' },
-                        lineHeight: 1.6,
-                        fontFamily: 'inherit',
-                        fontWeight: 400
+                        lineHeight: 1.6
                       }
                     }}
                   />
@@ -268,7 +263,6 @@ export default function Home() {
                 </Paper>
               </Grid>
 
-              {/* Controls and Highlighting Side by Side on Desktop */}
               <Grid item xs={12} lg={6}>
                 <Controls 
                   isPlaying={isPlaying}
@@ -308,7 +302,7 @@ export default function Home() {
           onClose={() => setError(null)} 
           severity="warning" 
           variant="filled"
-          sx={{ width: '100%', borderRadius: '12px', fontWeight: 600 }}
+          sx={{ width: '100%', borderRadius: '12px' }}
         >
           {error}
         </Alert>

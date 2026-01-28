@@ -94,14 +94,19 @@ export default function Controls({
     onTextChange('');
   };
 
-  // Mandatory Indian languages: Hindi, Gujarati, Marathi, Tamil, Telugu
-  const mandatoryLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
+  // Supported languages: Hindi, Gujarati, Marathi, Tamil, Telugu, English
+  const supportedLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN', 'en-IN', 'en-US', 'en-GB'];
   
-  // Filter voices to ONLY show mandatory Indian languages or English fallback if none available
-  const displayVoices = voices.filter(v => mandatoryLangs.some(lang => v.lang.includes(lang)));
-  
-  // If no native voices for these languages exist, we show a message or use whatever is available as fallback
-  const finalVoices = displayVoices.length > 0 ? displayVoices : voices.filter(v => v.lang.includes('en'));
+  // Filter and sort voices
+  const finalVoices = voices
+    .filter(v => supportedLangs.some(lang => v.lang.includes(lang.split('-')[0])))
+    .sort((a, b) => {
+      const aIsIndian = supportedLangs.slice(0, 5).some(lang => a.lang.includes(lang.split('-')[0]));
+      const bIsIndian = supportedLangs.slice(0, 5).some(lang => b.lang.includes(lang.split('-')[0]));
+      if (aIsIndian && !bIsIndian) return -1;
+      if (!aIsIndian && bIsIndian) return 1;
+      return a.name.localeCompare(b.name);
+    });
 
   const showResume = isPlaying && isPaused;
   const showPause = isPlaying && !isPaused;
@@ -213,23 +218,23 @@ export default function Controls({
           
           {/* Voice Selector */}
           <FormControl fullWidth variant="outlined" sx={{ flex: 2 }}>
-            <InputLabel id="voice-select-label">Select Language Voice (Mandatory 5)</InputLabel>
+            <InputLabel id="voice-select-label">Select Voice (English / Indian Languages)</InputLabel>
             <Select
               labelId="voice-select-label"
               value={selectedVoice?.name || ''}
               onChange={handleVoiceChange}
-              label="Select Language Voice (Mandatory 5)"
+              label="Select Voice (English / Indian Languages)"
               startAdornment={<RecordVoiceOverRounded sx={{ mr: 1, color: 'text.secondary' }} />}
               sx={{ borderRadius: '12px' }}
             >
               {finalVoices.map((voice) => {
-                const isMandatory = mandatoryLangs.some(lang => voice.lang.includes(lang));
+                const isIndian = supportedLangs.slice(0, 5).some(lang => voice.lang.includes(lang.split('-')[0]));
                 return (
                   <MenuItem key={voice.name} value={voice.name}>
                     <Box display="flex" justifyContent="space-between" width="100%">
                       <Typography>{voice.name}</Typography>
                       <Typography variant="caption" color="text.secondary" sx={{ ml: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        {voice.lang} {isMandatory ? '🇮🇳' : ''}
+                        {voice.lang} {isIndian ? '🇮🇳' : ''}
                       </Typography>
                     </Box>
                   </MenuItem>
@@ -237,7 +242,7 @@ export default function Controls({
               })}
               {finalVoices.length === 0 && (
                 <MenuItem disabled value="">
-                  No Indian voices available in this browser
+                  Loading voices...
                 </MenuItem>
               )}
             </Select>
