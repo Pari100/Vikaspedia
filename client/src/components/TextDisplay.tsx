@@ -9,14 +9,13 @@ interface TextDisplayProps {
 export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   
+  // Create a mapping of words and their character indices
   const words = useMemo(() => {
     const result: { word: string; start: number; end: number }[] = [];
-    let currentIndex = 0;
     
-    // Split by any character that is not a word character or whitespace to preserve everything
-    // but we need to match charIndex accurately.
-    // The most reliable way is to iterate through the text or use a regex that matches non-spaces.
-    const regex = /\S+/g;
+    // Improved regex to handle multilingual word boundaries
+    // We match any non-whitespace sequence as a word
+    const regex = /\S+/gu;
     let match;
 
     while ((match = regex.exec(text)) !== null) {
@@ -30,15 +29,17 @@ export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps)
     return result;
   }, [text]);
 
-  // Find the active word index for scrolling and display
+  // Find the active word based on the charIndex from onboundary event
   const activeWordIndex = useMemo(() => {
     if (activeCharIndex < 0) return -1;
-    // We look for the word that contains this character index
-    // SpeechSynthesis onboundary charIndex points to the start of the word
+    
+    // The onboundary charIndex is typically the start of the word.
+    // However, different browsers/languages might be slightly off.
+    // We find the word that contains this index or starts at it.
     return words.findIndex(w => activeCharIndex >= w.start && activeCharIndex < w.end);
   }, [words, activeCharIndex]);
 
-  // Auto-scroll to active word
+  // Auto-scroll logic
   useEffect(() => {
     if (activeWordIndex >= 0 && scrollRef.current) {
       const activeElement = scrollRef.current.querySelector(`[data-word-index="${activeWordIndex}"]`);
@@ -61,7 +62,7 @@ export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps)
         height: '100%',
         maxHeight: { lg: '500px' },
         overflowY: 'auto',
-        backgroundColor: 'rgba(255, 255, 255, 0.8)',
+        backgroundColor: 'rgba(255, 255, 255, 0.9)',
         backdropFilter: 'blur(10px)',
         border: '1px solid',
         borderColor: 'primary.light',
@@ -71,21 +72,22 @@ export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps)
       ref={scrollRef}
     >
       <Typography variant="h6" color="primary" sx={{ mb: 2, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em', fontSize: '0.75rem' }}>
-        Live Text Sync
+        Reader View
       </Typography>
       
       <Box sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-        {text.split(/(\s+)/).map((part, index) => {
-          // Re-calculate global index for this part to match with words
-          let startOffset = 0;
-          const fullTextBefore = text.split(/(\s+)/).slice(0, index).join('');
-          startOffset = fullTextBefore.length;
+        {/* We reconstruct the text with word spans to allow highlighting while preserving whitespace */}
+        {text.split(/(\s+)/gu).map((part, index) => {
+          // Calculate start offset for this segment
+          const prevParts = text.split(/(\s+)/gu).slice(0, index).join('');
+          const startOffset = prevParts.length;
           
-          const isWhitespace = /^\s+$/.test(part);
-          if (isWhitespace) return <span key={index}>{part}</span>;
+          if (/^\s+$/u.test(part)) {
+            return <span key={index}>{part}</span>;
+          }
 
-          const wordInfo = words.find(w => w.start === startOffset);
-          const wordIdx = words.indexOf(wordInfo!);
+          // Find if this specific word is active
+          const wordIdx = words.findIndex(w => w.start === startOffset);
           const isActive = activeWordIndex === wordIdx;
           
           return (
@@ -98,17 +100,18 @@ export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps)
                 fontSize: { xs: '1.25rem', md: '1.6rem' },
                 lineHeight: 1.6,
                 fontFamily: 'inherit',
-                transition: 'all 0.2s ease',
+                transition: 'all 0.1s ease',
                 color: isActive ? 'white' : 'text.primary',
                 backgroundColor: isActive ? 'primary.main' : 'transparent',
                 fontWeight: isActive ? 700 : 400,
                 borderRadius: '4px',
-                px: isActive ? 0.5 : 0,
-                mx: isActive ? '2px' : 0,
-                boxShadow: isActive ? '0 4px 12px rgba(124, 58, 237, 0.3)' : 'none',
+                px: isActive ? 0.6 : 0,
+                boxShadow: isActive ? '0 4px 12px rgba(124, 58, 237, 0.4)' : 'none',
                 position: 'relative',
                 zIndex: isActive ? 1 : 0,
-                display: 'inline-block'
+                // Ensure proper spacing for multi-language text
+                display: 'inline-block',
+                verticalAlign: 'baseline'
               }}
             >
               {part}
@@ -117,7 +120,7 @@ export default function TextDisplay({ text, activeCharIndex }: TextDisplayProps)
         })}
         {text.length === 0 && (
           <Typography color="text.secondary" sx={{ fontStyle: 'italic' }}>
-            Enter some text to see the highlighting in action...
+            Text will appear here...
           </Typography>
         )}
       </Box>
