@@ -1,30 +1,36 @@
-
-import { users, type User, type InsertUser } from "@shared/schema"; // users not used but keeping import clean
+import { 
+  settings, 
+  type InsertSettings,
+  type Settings 
+} from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
 
 export interface IStorage {
-  // Minimal storage interface since this is a frontend-only app
-  // but we keep the structure for compatibility
-  getUser(id: number): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getSettings(): Promise<Settings | undefined>;
+  updateSettings(settings: InsertSettings): Promise<Settings>;
 }
 
 export class DatabaseStorage implements IStorage {
-  async getUser(id: number): Promise<User | undefined> {
-    // Dummy implementation
-    return undefined;
+  async getSettings(): Promise<Settings | undefined> {
+    const [result] = await db.select().from(settings);
+    return result;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    // Dummy implementation
-    return undefined;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    // Dummy implementation
-    throw new Error("Not implemented");
+  async updateSettings(insertSettings: InsertSettings): Promise<Settings> {
+    const existing = await this.getSettings();
+    if (existing) {
+      const [updated] = await db.update(settings)
+        .set(insertSettings)
+        .where(eq(settings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(settings)
+        .values(insertSettings)
+        .returning();
+      return created;
+    }
   }
 }
 

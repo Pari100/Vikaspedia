@@ -9,7 +9,8 @@ import {
   Alert,
   Snackbar,
   TextField,
-  Paper
+  Paper,
+  Stack
 } from '@mui/material';
 import Header from '@/components/Header';
 import Controls from '@/components/Controls';
