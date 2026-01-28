@@ -10,7 +10,8 @@ import {
   Snackbar,
   TextField,
   Paper,
-  Stack
+  Stack,
+  CircularProgress
 } from '@mui/material';
 import Header from '@/components/Header';
 import Controls from '@/components/Controls';
@@ -32,6 +33,7 @@ export default function Home() {
   const [isPaused, setIsPaused] = useState(false);
   const [charIndex, setCharIndex] = useState(-1);
   const [error, setError] = useState<string | null>(null);
+  const [isTranslating, setIsTranslating] = useState(false);
 
   // References
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -68,6 +70,47 @@ export default function Home() {
     };
   }, []);
 
+  const translateText = async (targetLang: string) => {
+    if (!text.trim()) return;
+    
+    // Map speech lang codes to Google Translate lang codes
+    const langMap: Record<string, string> = {
+      'hi-IN': 'hi',
+      'gu-IN': 'gu',
+      'mr-IN': 'mr',
+      'ta-IN': 'ta',
+      'te-IN': 'te',
+      'en-IN': 'en',
+      'en-US': 'en',
+      'en-GB': 'en'
+    };
+
+    const target = langMap[targetLang] || targetLang.split('-')[0];
+    
+    setIsTranslating(true);
+    try {
+      // Using the free Google Translate API endpoint (unofficial but works for demo/small projects)
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`;
+      const response = await fetch(url);
+      const data = await response.json();
+      
+      const translatedText = data[0].map((x: any) => x[0]).join('');
+      setText(translatedText);
+    } catch (err) {
+      console.error("Translation error", err);
+      setError("Failed to translate text. Keeping original version.");
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
+  const handleVoiceChange = (voice: SpeechSynthesisVoice | null) => {
+    setSelectedVoice(voice);
+    if (voice && text.trim()) {
+      translateText(voice.lang);
+    }
+  };
+
   const handlePlay = () => {
     if (!selectedVoice) {
       setError("Please select a voice first.");
@@ -85,7 +128,7 @@ export default function Home() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = selectedVoice;
     utterance.rate = rate;
-    utterance.lang = selectedVoice.lang; // Explicitly set language
+    utterance.lang = selectedVoice.lang;
     
     utterance.onstart = () => {
       setIsPlaying(true);
@@ -140,7 +183,6 @@ export default function Home() {
   const handleRateChange = (newRate: number) => {
     setRate(newRate);
     if (isPlaying) {
-      // Re-trigger play with new rate if currently playing
       handlePlay();
     }
   };
@@ -163,14 +205,15 @@ export default function Home() {
                 }}>
                   SyncSpeak
                 </Typography>
-                <Typography variant="subtitle1" color="text.secondary" sx={{ maxWidth: 600, mx: 'auto' }}>
-                  Synchronized Text-to-Speech for Indian Languages. Paste text, upload files, and experience real-time highlighting.
+                <Typography variant="subtitle1" color="text.secondary" sx={{ mx: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                  Synchronized Text-to-Speech for Indian Languages.
+                  {isTranslating && <CircularProgress size={20} />}
                 </Typography>
               </Box>
             </Grid>
 
             <Grid item xs={12} md={5}>
-              <Paper elevation={0} sx={{ p: 3, borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
+              <Paper elevation={0} sx={{ p: 3, borderRadius: 3, border: '1px solid', borderColor: 'divider', position: 'relative' }}>
                 <Typography variant="h6" gutterBottom fontWeight={700}>
                   Input Text
                 </Typography>
@@ -182,6 +225,7 @@ export default function Home() {
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   variant="outlined"
+                  disabled={isTranslating}
                   sx={{ 
                     '& .MuiOutlinedInput-root': {
                       borderRadius: '12px',
@@ -189,6 +233,23 @@ export default function Home() {
                     }
                   }}
                 />
+                {isTranslating && (
+                  <Box sx={{ 
+                    position: 'absolute', 
+                    top: 0, 
+                    left: 0, 
+                    right: 0, 
+                    bottom: 0, 
+                    bgcolor: 'rgba(255,255,255,0.5)', 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    borderRadius: 3,
+                    zIndex: 1
+                  }}>
+                    <CircularProgress />
+                  </Box>
+                )}
               </Paper>
             </Grid>
 
@@ -203,7 +264,7 @@ export default function Home() {
                   onStop={handleStop}
                   voices={voices}
                   selectedVoice={selectedVoice}
-                  onVoiceChange={setSelectedVoice}
+                  onVoiceChange={handleVoiceChange}
                   rate={rate}
                   onRateChange={handleRateChange}
                   text={text}
