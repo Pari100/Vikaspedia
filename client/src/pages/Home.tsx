@@ -45,9 +45,9 @@ export default function Home() {
       if (availableVoices.length > 0) {
         setVoices(availableVoices);
         
-        // Priority for Indian languages
-        const indianLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
-        const preferred = availableVoices.find(v => indianLangs.some(lang => v.lang.includes(lang)))
+        // Mandatory Indian languages Priority
+        const mandatoryLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
+        const preferred = availableVoices.find(v => mandatoryLangs.some(lang => v.lang.includes(lang)))
                        || availableVoices.find(v => v.lang.includes('IN')) 
                        || availableVoices.find(v => v.lang.includes('en'))
                        || availableVoices[0];
@@ -89,7 +89,7 @@ export default function Home() {
     
     setIsTranslating(true);
     try {
-      // Using the free Google Translate API endpoint (unofficial but works for demo/small projects)
+      // Free Google Translate API endpoint
       const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`;
       const response = await fetch(url);
       const data = await response.json();

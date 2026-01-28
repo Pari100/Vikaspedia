@@ -94,13 +94,15 @@ export default function Controls({
     onTextChange('');
   };
 
-  // Filter for Indian languages or common high-quality voices
-  const indianLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN', 'en-IN'];
+  // Mandatory Indian languages: Hindi, Gujarati, Marathi, Tamil, Telugu
+  const mandatoryLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN'];
+  
+  // Filter voices to prioritize mandatory Indian languages
   const filteredVoices = voices.sort((a, b) => {
-    const aIsIndian = indianLangs.some(lang => a.lang.includes(lang));
-    const bIsIndian = indianLangs.some(lang => b.lang.includes(lang));
-    if (aIsIndian && !bIsIndian) return -1;
-    if (!aIsIndian && bIsIndian) return 1;
+    const aIsMandatory = mandatoryLangs.some(lang => a.lang.includes(lang));
+    const bIsMandatory = mandatoryLangs.some(lang => b.lang.includes(lang));
+    if (aIsMandatory && !bIsMandatory) return -1;
+    if (!aIsMandatory && bIsMandatory) return 1;
     return a.name.localeCompare(b.name);
   });
 
@@ -214,23 +216,23 @@ export default function Controls({
           
           {/* Voice Selector */}
           <FormControl fullWidth variant="outlined" sx={{ flex: 2 }}>
-            <InputLabel id="voice-select-label">Voice (Indian Languages Preferred)</InputLabel>
+            <InputLabel id="voice-select-label">Select Language Voice</InputLabel>
             <Select
               labelId="voice-select-label"
               value={selectedVoice?.name || ''}
               onChange={handleVoiceChange}
-              label="Voice (Indian Languages Preferred)"
+              label="Select Language Voice"
               startAdornment={<RecordVoiceOverRounded sx={{ mr: 1, color: 'text.secondary' }} />}
               sx={{ borderRadius: '12px' }}
             >
               {filteredVoices.map((voice) => {
-                const isIndian = indianLangs.some(lang => voice.lang.includes(lang));
+                const isMandatory = mandatoryLangs.some(lang => voice.lang.includes(lang));
                 return (
                   <MenuItem key={voice.name} value={voice.name}>
                     <Box display="flex" justifyContent="space-between" width="100%">
                       <Typography>{voice.name}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ ml: 2 }}>
-                        {voice.lang} {isIndian ? '🇮🇳' : ''}
+                      <Typography variant="caption" color="text.secondary" sx={{ ml: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        {voice.lang} {isMandatory ? '🇮🇳' : ''}
                       </Typography>
                     </Box>
                   </MenuItem>
