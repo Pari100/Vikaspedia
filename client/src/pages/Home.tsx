@@ -1,17 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { 
-  Box, 
-  Container, 
-  Grid, 
-  Typography, 
-  Fade,
-  Alert,
-  Snackbar,
-  TextField,
-  Paper,
-  Stack,
-  CircularProgress
-} from '@mui/material';
+import { Box, Container, Grid, Typography, Fade, Alert, Snackbar, TextField, Paper, Stack, CircularProgress } from '@mui/material';
 import Header from '@/components/Header';
 import Controls from '@/components/Controls';
 import TextDisplay from '@/components/TextDisplay';
@@ -21,7 +9,6 @@ const DEFAULT_TEXT = `The objective of this task is to design and implement a fr
 Select a language from the dropdown below. The text will automatically translate into that language and highlight each word as it is spoken. Support is available for Hindi, Gujarati, Marathi, Tamil, Telugu, and English.`;
 
 export default function Home() {
-  // State
   const [text, setText] = useState(DEFAULT_TEXT);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<SpeechSynthesisVoice | null>(null);
@@ -32,36 +19,47 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [isTranslating, setIsTranslating] = useState(false);
 
-  // References
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
-  // Initialize Voices
+  const indianLanguages = {
+    'en': ['en-IN'],
+    'hi': ['hi-IN'],
+    'gu': ['gu-IN'],
+    'mr': ['mr-IN'],
+    'ta': ['ta-IN'],
+    'te': ['te-IN']
+  };
+
   useEffect(() => {
     const loadVoices = () => {
       const availableVoices = window.speechSynthesis.getVoices();
       if (availableVoices.length > 0) {
-        setVoices(availableVoices);
+        const indianVoices = availableVoices.filter(v => 
+          Object.values(indianLanguages).flat().some(lang => v.lang.includes(lang.split('-')[0]))
+        );
         
-        // Match browser language or default to English/Indian
-        const browserLang = navigator.language.split('-')[0];
-        const matchedVoice = availableVoices.find(v => v.lang.startsWith(browserLang))
-                         || availableVoices.find(v => v.lang.includes('hi-IN'))
-                         || availableVoices.find(v => v.lang.includes('en-IN'))
-                         || availableVoices.find(v => v.lang.includes('en'))
-                         || availableVoices[0];
-                       
-        setSelectedVoice(matchedVoice);
+        if (indianVoices.length > 0) {
+          setVoices(indianVoices);
+          const browserLang = navigator.language.split('-')[0];
+          const matchedVoice = indianVoices.find(v => v.lang.startsWith(browserLang))
+            || indianVoices.find(v => v.lang.includes('en-IN'))
+            || indianVoices.find(v => v.lang.includes('en'))
+            || indianVoices.find(v => v.lang.includes('hi-IN'))
+            || indianVoices[0];
+          setSelectedVoice(matchedVoice);
+        } else {
+          setVoices(availableVoices);
+          setSelectedVoice(availableVoices[0] || null);
+        }
       }
     };
-
-    loadVoices();
     
+    loadVoices();
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
   }, []);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       window.speechSynthesis.cancel();
@@ -70,15 +68,12 @@ export default function Home() {
 
   const translateText = async (targetLang: string) => {
     if (!text.trim()) return;
-    
     const targetCode = targetLang.split('-')[0];
-    
     setIsTranslating(true);
     try {
       const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetCode}&dt=t&q=${encodeURIComponent(text)}`;
       const response = await fetch(url);
       const data = await response.json();
-      
       const translatedText = data[0].map((x: any) => x[0]).join('');
       setText(translatedText);
     } catch (err) {
@@ -108,7 +103,6 @@ export default function Home() {
     }
 
     window.speechSynthesis.cancel();
-    // Use a small timeout to reset state cleanly
     setTimeout(() => {
       setCharIndex(-1);
       const utterance = new SpeechSynthesisUtterance(text);
@@ -139,7 +133,6 @@ export default function Home() {
 
       utterance.onboundary = (event) => {
         if (event.name === 'word') {
-          // Force state update to trigger re-render for highlighting
           setCharIndex(event.charIndex);
         }
       };
@@ -179,7 +172,7 @@ export default function Home() {
     <Box sx={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
       <Header />
       
-      <Container maxWidth="xl" sx={{ py: { xs: 4, md: 8 } }}>
+      <Container maxWidth="xl"  sx={{ py: { xs: 4, md: 8 } }}>
         <Fade in timeout={800}>
           <Box>
             <Box mb={8} textAlign="center">
@@ -187,9 +180,20 @@ export default function Home() {
                 fontWeight: 900,
                 color: '#0f172a',
                 letterSpacing: '-0.05em',
-                fontSize: { xs: '3rem', md: '5rem' }
+                fontSize: { xs: '3rem', md: '5rem' },
+                animation: 'slideInDown 0.8s ease-out',
+                '@keyframes slideInDown': {
+                  from: {
+                    opacity: 0,
+                    transform: 'translateY(-30px) scale(0.9)',
+                  },
+                  to: {
+                    opacity: 1,
+                    transform: 'translateY(0) scale(1)',
+                  },
+                }
               }}>
-                SyncSpeak
+                Vikaspedia
               </Typography>
               <Typography variant="h5" color="text.secondary" sx={{ mx: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, fontWeight: 500 }}>
                 High-performance synchronized text-to-speech
@@ -197,60 +201,87 @@ export default function Home() {
               </Typography>
             </Box>
 
-            <Grid container spacing={6}>
-              <Grid item xs={12}>
-                <Paper elevation={0} sx={{ 
-                  p: 0, 
-                  borderRadius: 6, 
-                  border: '2px solid', 
-                  borderColor: 'divider',
-                  overflow: 'hidden',
-                  bgcolor: 'white'
-                }}>
-                  <Box sx={{ p: 4, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#f1f5f9' }}>
-                    <Typography variant="h5" fontWeight={900} color="#1e293b">
-                      Editor
-                    </Typography>
-                  </Box>
-                  <Box sx={{ p: 4, position: 'relative' }}>
-                    <TextField
-                      fullWidth
-                      multiline
-                      rows={6}
-                      placeholder="Input text here..."
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                      variant="standard"
-                      disabled={isTranslating}
-                      InputProps={{
-                        disableUnderline: true,
-                        sx: { 
-                          fontSize: { xs: '1.2rem', md: '1.8rem' },
-                          lineHeight: 1.5,
-                          fontWeight: 500,
-                          color: '#334155'
-                        }
-                      }}
-                    />
-                    {isTranslating && (
-                      <Box sx={{ 
-                        position: 'absolute', 
-                        inset: 0, 
-                        bgcolor: 'rgba(255,255,255,0.8)', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        justifyContent: 'center',
-                        zIndex: 10,
-                        backdropFilter: 'blur(4px)'
-                      }}>
-                        <CircularProgress size={80} thickness={5} />
-                      </Box>
-                    )}
-                  </Box>
-                </Paper>
-              </Grid>
+            {/* Editor and Reader in one row */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '30% 70%' }, gap: 1, mb: 6 }}>
+              <Paper elevation={0} sx={{ 
+                p: 0, 
+                borderRadius: 4, 
+                border: '1px solid', 
+                borderColor: 'divider',
+                overflow: 'hidden',
+                bgcolor: 'white',
+                display: 'flex',
+                flexDirection: 'column',
+                minWidth: 0
+              }}>
+                <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#f1f5f9' }}>
+                  <Typography variant="subtitle2" fontWeight={700} color="#1e293b" sx={{ fontSize: '0.85rem' }}>
+                    Editor
+                  </Typography>
+                </Box>
+                <Box sx={{ p: 1.5, position: 'relative', minHeight: 250, overflowY: 'auto', flex: 1 }}>
+                  <TextField
+                    fullWidth
+                    multiline
+                    rows={6}
+                    placeholder="Input text here..."
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    variant="standard"
+                    disabled={isTranslating}
+                    InputProps={{
+                      disableUnderline: true,
+                      sx: { 
+                        fontSize: { xs: '1rem', md: '1.4rem' },
+                        lineHeight: 1.5,
+                        fontWeight: 500,
+                        color: '#334155'
+                      }
+                    }}
+                  />
+                  {isTranslating && (
+                    <Box sx={{ 
+                      position: 'absolute', 
+                      inset: 0, 
+                      bgcolor: 'rgba(255,255,255,0.8)', 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      zIndex: 10,
+                      backdropFilter: 'blur(4px)'
+                    }}>
+                      <CircularProgress size={80} thickness={5} />
+                    </Box>
+                  )}
+                </Box>
+              </Paper>
 
-              <Grid item xs={12} lg={6}>
+              <Paper elevation={0} sx={{ 
+                p: 0, 
+                borderRadius: 4, 
+                border: '1px solid', 
+                borderColor: 'divider',
+                overflow: 'hidden',
+                bgcolor: 'white',
+                display: 'flex',
+                flexDirection: 'column',
+                minWidth: 0
+              }}>
+                <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: '#f1f5f9' }}>
+                  <Typography variant="subtitle2" fontWeight={700} color="#1e293b" sx={{ fontSize: '0.85rem' }}>
+                    Reader
+                  </Typography>
+                </Box>
+                <TextDisplay 
+                  text={text} 
+                  activeCharIndex={charIndex} 
+                />
+              </Paper>
+            </Box>
+
+            {/* Playback Control below */}
+            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4, width: '100%' }}>
+              <Box sx={{ width: { xs: '90%', sm: '50%' } }}>
                 <Controls 
                   isPlaying={isPlaying}
                   isPaused={isPaused}
@@ -266,15 +297,8 @@ export default function Home() {
                   onRateChange={handleRateChange}
                   text={text}
                 />
-              </Grid>
-
-              <Grid item xs={12} lg={6}>
-                <TextDisplay 
-                  text={text} 
-                  activeCharIndex={charIndex} 
-                />
-              </Grid>
-            </Grid>
+              </Box>
+            </Box>
           </Box>
         </Fade>
       </Container>

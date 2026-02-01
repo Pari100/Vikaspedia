@@ -94,19 +94,40 @@ export default function Controls({
     onTextChange('');
   };
 
-  // Supported languages: Hindi, Gujarati, Marathi, Tamil, Telugu, English
-  const supportedLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN', 'en-IN', 'en-US', 'en-GB'];
+  // Supported Indian languages only
+  const supportedLangs = ['hi-IN', 'gu-IN', 'mr-IN', 'ta-IN', 'te-IN', 'en-IN'];
   
-  // Filter and sort voices
-  const finalVoices = voices
-    .filter(v => supportedLangs.some(lang => v.lang.includes(lang.split('-')[0])))
-    .sort((a, b) => {
-      const aIsIndian = supportedLangs.slice(0, 5).some(lang => a.lang.includes(lang.split('-')[0]));
-      const bIsIndian = supportedLangs.slice(0, 5).some(lang => b.lang.includes(lang.split('-')[0]));
-      if (aIsIndian && !bIsIndian) return -1;
-      if (!aIsIndian && bIsIndian) return 1;
-      return a.name.localeCompare(b.name);
-    });
+  // Language code mapping for display
+  const langNames: Record<string, string> = {
+    'en': 'English',
+    'hi': 'हिन्दी (Hindi)',
+    'gu': 'ગુજરાતી (Gujarati)',
+    'mr': 'मराठी (Marathi)',
+    'ta': 'தமிழ் (Tamil)',
+    'te': 'తెలుగు (Telugu)'
+  };
+
+  // Filter and group voices by language
+  const filteredVoices = voices.filter(v => 
+    supportedLangs.some(lang => v.lang.includes(lang.split('-')[0]))
+  );
+
+  const groupedVoices = filteredVoices.reduce((acc, voice) => {
+    const langCode = voice.lang.split('-')[0];
+    if (!acc[langCode]) {
+      acc[langCode] = [];
+    }
+    acc[langCode].push(voice);
+    return acc;
+  }, {} as Record<string, SpeechSynthesisVoice[]>);
+
+  // Sort language codes by Indian priority
+  const sortedLangCodes = Object.keys(groupedVoices).sort((a, b) => {
+    const priority: Record<string, number> = { 'en': 0, 'hi': 1, 'gu': 2, 'mr': 3, 'ta': 4, 'te': 5 };
+    return (priority[a] || 999) - (priority[b] || 999);
+  });
+
+  const sortedVoices = sortedLangCodes.flatMap(langCode => groupedVoices[langCode]);
 
   const showResume = isPlaying && isPaused;
   const showPause = isPlaying && !isPaused;
@@ -116,30 +137,28 @@ export default function Controls({
     <Paper 
       elevation={0}
       sx={{ 
-        p: 3, 
-        mb: 3, 
-        borderRadius: 3, 
-        background: 'rgba(255, 255, 255, 0.7)',
-        backdropFilter: 'blur(20px)',
+        p: { xs: 1.5, md: 2.5 }, 
+        borderRadius: 2, 
+        background: 'white',
         border: '1px solid',
-        borderColor: 'divider'
+        borderColor: 'divider',
       }}
     >
-      <Stack spacing={4}>
+      <Stack spacing={1} >
         {/* Playback & Utility Controls */}
-        <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
-          <Box display="flex" gap={2} flexWrap="wrap">
+        <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={0.5} >
+          <Box display="flex" gap={0.5} flexWrap="wrap">
             {showPlay && (
               <Button
                 variant="contained"
                 color="primary"
-                size="large"
-                startIcon={<PlayArrowRounded />}
+                size="small"
+                startIcon={<PlayArrowRounded sx={{ fontSize: '22px' }} />}
                 onClick={onPlay}
                 disabled={voices.length === 0 || !text.trim()}
-                sx={{ px: 4, py: 1.5, borderRadius: '12px' }}
+                sx={{ px: 2, py: 0.5, borderRadius: '8px', fontSize: '0.8rem' }}
               >
-                Start Reading
+                Start
               </Button>
             )}
 
@@ -147,10 +166,10 @@ export default function Controls({
               <Button
                 variant="contained"
                 color="primary"
-                size="large"
-                startIcon={<PlayArrowRounded />}
+                size="small"
+                startIcon={<PlayArrowRounded sx={{ fontSize: '22px' }} />}
                 onClick={onResume}
-                sx={{ px: 4, py: 1.5, borderRadius: '12px' }}
+                sx={{ px: 2, py: 0.5, borderRadius: '8px', fontSize: '0.8rem' }}
               >
                 Resume
               </Button>
@@ -160,10 +179,10 @@ export default function Controls({
               <Button
                 variant="outlined"
                 color="primary"
-                size="large"
-                startIcon={<PauseRounded />}
+                size="small"
+                startIcon={<PauseRounded sx={{ fontSize: '22px' }} />}
                 onClick={onPause}
-                sx={{ px: 4, py: 1.5, borderRadius: '12px', borderWidth: 2 }}
+                sx={{ px: 2, py: 0.5, borderRadius: '8px', borderWidth: 1, fontSize: '0.8rem' }}
               >
                 Pause
               </Button>
@@ -172,35 +191,30 @@ export default function Controls({
             <Button
               variant="text"
               color="error"
-              size="large"
-              startIcon={<StopRounded />}
+              size="small"
+              startIcon={<StopRounded sx={{ fontSize: '22px' }} />}
               onClick={onStop}
               disabled={!isPlaying}
-              sx={{ px: 3, py: 1.5, borderRadius: '12px' }}
+              sx={{ px: 2, py: 0.5, borderRadius: '8px', fontSize: '0.8rem' }}
             >
               Stop
             </Button>
           </Box>
 
-          <Box display="flex" gap={1}>
+          <Box display="flex" gap={0} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden' }}>
             <Tooltip title="Paste from Clipboard">
-              <IconButton onClick={handlePaste} color="primary" sx={{ bgcolor: 'rgba(124, 58, 237, 0.05)' }}>
-                <ContentPasteRounded />
+              <IconButton onClick={handlePaste} color="primary" size="small" sx={{ bgcolor: 'transparent', borderRadius: 0, '&:not(:last-child)': { borderRight: '1px solid', borderColor: 'divider' } }}>
+                <ContentPasteRounded sx={{ fontSize: '22px' }} />
               </IconButton>
             </Tooltip>
             <Tooltip title="Copy to Clipboard">
-              <IconButton onClick={handleCopy} color="primary" sx={{ bgcolor: 'rgba(124, 58, 237, 0.05)' }} disabled={!text}>
-                <ContentCopyRounded />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title="Upload Text File">
-              <IconButton onClick={() => fileInputRef.current?.click()} color="primary" sx={{ bgcolor: 'rgba(124, 58, 237, 0.05)' }}>
-                <FileUploadRounded />
+              <IconButton onClick={handleCopy} color="primary" size="small" sx={{ bgcolor: 'transparent', borderRadius: 0, '&:not(:last-child)': { borderRight: '1px solid', borderColor: 'divider' } }} disabled={!text}>
+                <ContentCopyRounded sx={{ fontSize: '22px' }} />
               </IconButton>
             </Tooltip>
             <Tooltip title="Clear Text">
-              <IconButton onClick={handleClear} color="error" sx={{ bgcolor: 'rgba(239, 68, 68, 0.05)' }} disabled={!text}>
-                <DeleteOutlineRounded />
+              <IconButton onClick={handleClear} color="error" size="small" sx={{ bgcolor: 'transparent', borderRadius: 0 }} disabled={!text}>
+                <DeleteOutlineRounded sx={{ fontSize: '22px' }} />
               </IconButton>
             </Tooltip>
             <input
@@ -214,33 +228,42 @@ export default function Controls({
         </Box>
 
         {/* Settings Row */}
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={4} alignItems="flex-start">
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start" sx={{ overflow: 'visible' }}>
           
           {/* Voice Selector */}
-          <FormControl fullWidth variant="outlined" sx={{ flex: 2 }}>
-            <InputLabel id="voice-select-label">Select Voice (English / Indian Languages)</InputLabel>
+          <FormControl fullWidth variant="outlined" sx={{ flex: 2, display: { xs: 'block', md: 'block' }, minWidth: 0 }}>
+            <InputLabel id="voice-select-label" sx={{ fontSize: '0.85rem' }}>Language</InputLabel>
             <Select
               labelId="voice-select-label"
               value={selectedVoice?.name || ''}
               onChange={handleVoiceChange}
-              label="Select Voice (English / Indian Languages)"
-              startAdornment={<RecordVoiceOverRounded sx={{ mr: 1, color: 'text.secondary' }} />}
-              sx={{ borderRadius: '12px' }}
+              label="Language"
+              startAdornment={<RecordVoiceOverRounded sx={{ mr: 1, color: 'text.secondary', fontSize: '22px' }} />}
+              sx={{ borderRadius: '8px', fontSize: '0.85rem' }}
+              size="small"
+              MenuProps={{
+                PaperProps: {
+                  sx: {
+                    maxHeight: '200px',
+                    fontSize: '0.8rem'
+                  }
+                }
+              }}
             >
-              {finalVoices.map((voice) => {
-                const isIndian = supportedLangs.slice(0, 5).some(lang => voice.lang.includes(lang.split('-')[0]));
-                return (
-                  <MenuItem key={voice.name} value={voice.name}>
-                    <Box display="flex" justifyContent="space-between" width="100%">
-                      <Typography>{voice.name}</Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ ml: 2, display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                        {voice.lang} {isIndian ? '🇮🇳' : ''}
-                      </Typography>
-                    </Box>
+              {sortedLangCodes.map((langCode) => [
+                <MenuItem key={`label-${langCode}`} disabled sx={{ fontWeight: 'bold', color: 'primary.main', fontSize: '0.8rem' }}>
+                  {langNames[langCode] || langCode}
+                </MenuItem>,
+                ...groupedVoices[langCode].slice(0, langCode === 'en' ? 1 : undefined).map((voice) => (
+                  <MenuItem key={voice.name} value={voice.name} sx={{ pl: 2, fontSize: '0.8rem' }}>
+                    <Typography sx={{ fontSize: '0.8rem' }}>{voice.name}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ ml: 1, fontSize: '0.7rem' }}>
+                      ({voice.lang})
+                    </Typography>
                   </MenuItem>
-                );
-              })}
-              {finalVoices.length === 0 && (
+                ))
+              ]).flat()}
+              {filteredVoices.length === 0 && (
                 <MenuItem disabled value="">
                   Loading voices...
                 </MenuItem>
@@ -249,10 +272,10 @@ export default function Controls({
           </FormControl>
 
           {/* Speed Slider */}
-          <Box sx={{ flex: 1, minWidth: { md: 200 }, width: '100%' }}>
-            <Box display="flex" alignItems="center" gap={1} mb={1}>
-              <SpeedRounded color="action" fontSize="small" />
-              <Typography variant="body2" fontWeight={500} color="text.secondary">
+          <Box sx={{ flex: 1, minWidth: { md: 120 }, width: '100%', display: { xs: 'none', md: 'block' } }}>
+            <Box display="flex" alignItems="center" gap={0.5} mb={0.5}>
+              <SpeedRounded color="action" sx={{ fontSize: '20px' }} />
+              <Typography variant="caption" fontWeight={500} color="text.secondary" sx={{ fontSize: '0.7rem' }}>
                 Speed: {rate}x
               </Typography>
             </Box>
@@ -270,7 +293,7 @@ export default function Controls({
                 { value: 2, label: '2x' },
               ]}
               sx={{
-                '& .MuiSlider-markLabel': { fontSize: '0.75rem' }
+                '& .MuiSlider-markLabel': { fontSize: '0.7rem' }
               }}
             />
           </Box>

@@ -18,69 +18,34 @@ export default function Header() {
     >
       <Container maxWidth="lg">
         <Toolbar disableGutters sx={{ height: 72 }}>
-          <Box display="flex" alignItems="center" gap={1.5} flexGrow={1}>
+          <Box display="flex" alignItems="center" gap={0.8} flexGrow={1}>
             <Box 
+              component="img"
+              src="/vikaspedia.png"
+              alt="Vikaspedia Logo"
               sx={{ 
-                width: 40, 
-                height: 40, 
+                width: 62, 
+                height: 62, 
                 borderRadius: '12px',
-                background: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'white',
-                boxShadow: '0 4px 12px rgba(124, 58, 237, 0.2)'
+                objectFit: 'contain',
+                flexShrink: 0
               }}
-            >
-              <VolumeUp />
-            </Box>
+            />
             <Typography 
-              variant="h6" 
+              variant="h5" 
               component="h1" 
               sx={{ 
                 color: 'text.primary',
                 fontWeight: 700,
-                letterSpacing: '-0.02em'
+                letterSpacing: '-0.02em',
+                fontSize: { xs: '1.5rem', md: '1.75rem' }
               }}
             >
-              SyncSpeak
-              <Typography 
-                component="span" 
-                variant="caption" 
-                sx={{ 
-                  ml: 1, 
-                  px: 1, 
-                  py: 0.5, 
-                  bgcolor: 'primary.light', 
-                  color: 'white',
-                  borderRadius: '100px',
-                  fontWeight: 600,
-                  fontSize: '0.65rem'
-                }}
-              >
-                BETA
-              </Typography>
+              Vikaspedia
             </Typography>
           </Box>
 
-          {!isMobile && (
-            <Box display="flex" gap={2}>
-              <Button 
-                variant="outlined" 
-                startIcon={<GitHub />}
-                color="inherit"
-                href="https://github.com"
-                target="_blank"
-                sx={{ 
-                  borderRadius: '100px', 
-                  borderColor: 'divider',
-                  '&:hover': { borderColor: 'text.primary' }
-                }}
-              >
-                GitHub
-              </Button>
-            </Box>
-          )}
+          
         </Toolbar>
       </Container>
     </AppBar>
